@@ -3,35 +3,96 @@ import { useSession } from '../stores/session'
 import MatchCard from './MatchCard.vue'
 import PlayerQueue from './PlayerQueue.vue'
 
-const s = useSession()
-const { state } = s
+defineProps({ view: { type: String, default: 'courts' } })
+const session = useSession()
+const { state, queue } = session
+
+function undo() {
+  if (!confirm('Undo the latest saved result and restore its player ratings?')) return
+  session.undoLatestResult()
+}
+
+function exportSession() {
+  const blob = new Blob([JSON.stringify({
+    schemaVersion: 2,
+    exportedAt: new Date().toISOString(),
+    session: state,
+  }, null, 2)], { type: 'application/json' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `badminton-session-${new Date().toISOString().slice(0, 10)}.json`
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
 </script>
 
 <template>
-  <section class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="font-display text-2xl font-bold">Courts</h2>
-      <label class="flex items-center gap-2 text-sm">
-        <input v-model="state.autoFill" type="checkbox" class="size-4 accent-court" />
-        Fill free courts automatically
-      </label>
-    </div>
+  <section class="court-column">
+    <template v-if="view === 'courts'">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Live play</p>
+          <h2>Courts <span>{{ state.courts.length }}</span></h2>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" :checked="state.autoFill" @change="session.toggleAutoFill" />
+          <span>Auto-fill</span>
+        </label>
+      </div>
 
-    <MatchCard v-for="c in state.courts" :key="c.id" :court="c" />
+      <div class="court-list">
+        <MatchCard v-for="court in state.courts" :key="court.id" :court="court" />
+      </div>
 
-    <button v-if="!state.autoFill" class="w-full rounded-md border-2 border-court py-2 font-semibold text-court" @click="s.fillCourts()">
-      Fill free courts
-    </button>
+      <button v-if="!state.autoFill" class="button button-secondary fill-button" @click="session.fillCourts()">
+        Fill open courts
+      </button>
 
-    <PlayerQueue />
+      <PlayerQueue />
 
-    <div v-if="state.history.length" class="rounded-lg bg-card p-4 shadow-sm ring-1 ring-court/15">
-      <h3 class="mb-2 font-display text-xl font-bold">Recent results</h3>
-      <ul class="space-y-1 text-sm">
-        <li v-for="(h, i) in state.history.slice(0, 5)" :key="i">
-          {{ h.teamA.join(' & ') }} <strong>{{ h.sa }}-{{ h.sb }}</strong> {{ h.teamB.join(' & ') }}
-        </li>
-      </ul>
-    </div>
+      <div v-if="state.history.length" class="recent-results">
+        <div class="recent-heading">
+          <h3>Recent results</h3>
+          <span>{{ state.history.length }} total</span>
+        </div>
+        <article v-for="result in state.history.slice(0, 4)" :key="result.id" class="recent-row">
+          <span>{{ result.teamA.join(' & ') }}</span>
+          <strong>{{ result.sa }}-{{ result.sb }}</strong>
+          <span>{{ result.teamB.join(' & ') }}</span>
+        </article>
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Session log</p>
+          <h2>Match history</h2>
+        </div>
+        <button class="button button-secondary" @click="exportSession">Export JSON</button>
+      </div>
+
+      <div v-if="state.history.length" class="history-list">
+        <article v-for="result in state.history" :key="result.id" class="history-row"
+          :class="{ undone: !result.undoAvailable }">
+          <div class="history-teams">
+            <span>{{ result.teamA.join(' & ') }}</span>
+            <strong>{{ result.sa }}-{{ result.sb }}</strong>
+            <span>{{ result.teamB.join(' & ') }}</span>
+          </div>
+          <div class="history-meta">
+            <span>Court {{ result.courtId || '—' }}</span>
+            <span>Match {{ result.sequence || '—' }}</span>
+            <span :class="result.delta > 0 ? 'positive' : ''">Rating {{ result.delta > 0 ? '+' : '' }}{{ result.delta }}</span>
+          </div>
+          <button v-if="result === state.history[0] && result.undoAvailable" class="text-button" @click="undo">Undo</button>
+          <span v-else-if="!result.undoAvailable" class="undone-label">Undone</span>
+        </article>
+      </div>
+      <div v-else class="empty-state">
+        <strong>No results yet</strong>
+        <p>Completed court scores will appear here.</p>
+      </div>
+    </template>
   </section>
 </template>

@@ -2,53 +2,69 @@
 import { computed, ref } from 'vue'
 import { useSession } from '../stores/session'
 
-const s = useSession()
+const session = useSession()
 const text = ref('')
 const format = ref('doubles')
-const courts = ref(1)
+const courtCount = ref(1)
 
-// one name per line, case-insensitive de-dupe
 const names = computed(() => [...new Map(
-  text.value.split('\n').map(n => n.trim()).filter(Boolean).map(n => [n.toLowerCase(), n])
+  text.value.split('\n').map(name => name.trim()).filter(Boolean).map(name => [name.toLowerCase(), name])
 ).values()])
-const min = computed(() => (format.value === 'doubles' ? 4 : 2))
-const ok = computed(() => names.value.length >= min.value)
+const minimum = computed(() => format.value === 'doubles' ? 4 : 2)
+const valid = computed(() => names.value.length >= minimum.value)
 
-function go() {
-  s.start(names.value, format.value, Math.max(1, Math.min(8, Number(courts.value) || 1)))
+function start() {
+  session.start(names.value, format.value, Math.max(1, Math.min(8, Number(courtCount.value) || 1)))
 }
 </script>
 
 <template>
-  <section class="mx-auto max-w-xl space-y-5 rounded-lg bg-card p-5 shadow-sm ring-1 ring-court/15">
-    <div>
-      <label for="players" class="mb-1 block font-semibold">Players (one name per line)</label>
-      <textarea id="players" v-model="text" rows="8" placeholder="Alief&#10;Basuki&#10;Candra&#10;Dredge"
-        class="w-full rounded-md border border-ink/20 bg-paper p-3 text-lg"></textarea>
-      <p class="mt-1 text-sm text-ink/60">
-        {{ names.length }} {{ names.length === 1 ? 'player' : 'players' }}
-        <template v-if="!ok">— add at least {{ min }} to start</template>
-      </p>
+  <section class="setup-layout">
+    <div class="setup-heading">
+      <p class="eyebrow">New session</p>
+      <h1>Set the line-up.</h1>
+      <p>Enter the players, choose a format, and the courts will fill themselves.</p>
     </div>
 
-    <fieldset>
-      <legend class="mb-1 font-semibold">Starting format for each court</legend>
-      <div class="grid grid-cols-2 gap-1 rounded-lg bg-court/10 p-1">
-        <button v-for="[key, label] in [['singles', 'Singles (1v1)'], ['doubles', 'Doubles (2v2)']]" :key="key"
-          class="rounded-md py-2 font-semibold" :class="format === key ? 'bg-court text-on-court' : 'text-court'"
-          :aria-pressed="format === key" @click="format = key">{{ label }}</button>
+    <div class="setup-panel">
+      <div class="field">
+        <div class="field-heading">
+          <label for="players">Players</label>
+          <span>{{ names.length }} {{ names.length === 1 ? 'player' : 'players' }}</span>
+        </div>
+        <textarea id="players" v-model="text" rows="9"
+          placeholder="Alex&#10;Bailey&#10;Casey&#10;Drew&#10;Jamie&#10;Morgan"></textarea>
+        <p class="field-help" :class="{ error: !valid }">
+          {{ valid ? 'Names ready for a fair draw.' : `Add at least ${minimum} players to start.` }}
+        </p>
       </div>
-      <p class="mt-1 text-sm text-ink/60">You can switch any court later, before its next match.</p>
-    </fieldset>
 
-    <div class="flex items-center justify-between">
-      <label for="courts" class="font-semibold">Courts available</label>
-      <input id="courts" v-model="courts" type="number" min="1" max="8"
-        class="w-20 rounded-md border border-ink/20 bg-paper py-2 text-center font-display text-2xl" />
+      <fieldset class="field">
+        <legend>Default match format</legend>
+        <div class="segmented-control">
+          <button type="button" :class="{ active: format === 'singles' }" :aria-pressed="format === 'singles'"
+            @click="format = 'singles'">
+            <strong>Singles</strong><small>1 vs 1</small>
+          </button>
+          <button type="button" :class="{ active: format === 'doubles' }" :aria-pressed="format === 'doubles'"
+            @click="format = 'doubles'">
+            <strong>Doubles</strong><small>2 vs 2</small>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="court-count-field">
+        <div>
+          <label for="courts">Courts available</label>
+          <p>Maximum 8 courts</p>
+        </div>
+        <input id="courts" v-model="courtCount" type="number" min="1" max="8" inputmode="numeric" />
+      </div>
+
+      <button class="button button-primary start-button" :disabled="!valid" @click="start">
+        Start session
+        <span aria-hidden="true">→</span>
+      </button>
     </div>
-
-    <button :disabled="!ok" class="w-full rounded-md bg-court py-3 text-lg font-semibold text-on-court disabled:opacity-40" @click="go">
-      Start session
-    </button>
   </section>
 </template>

@@ -1,0 +1,11 @@
+{
+  "name": "Badminton Session Manager",
+  "short_name": "Badminton",
+  "description": "Local-first badminton court and session manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf2ec",
+  "theme_color": "#205a43",
+  "icons": []
+}

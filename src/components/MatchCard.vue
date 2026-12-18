@@ -31,7 +31,11 @@ const durationFor = slot => 1500 + slot * 300
 
 function clear() { a.value = ''; b.value = '' }
 function submit() { if (s.submitScore(props.court.id, sa.value, sb.value)) clear() }
-function cancel() { s.cancelMatch(props.court.id); clear() }
+function cancel() {
+  if (!confirm('Cancel this match? No player ratings or records will change.')) return
+  s.cancelMatch(props.court.id)
+  clear()
+}
 </script>
 
 <template>
